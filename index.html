@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Denne">
+<meta name="theme-color" content="#0e0c0e">
+<title>Denne</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <p id="install" hidden><b>Pridaj si appku na plochu.</b> V Safari ťukni na Zdieľať a vyber „Pridať na plochu“. Úlohy si odškrtávaj až tam, údaje zo Safari sa do appky neprenesú.</p>
+  <div class="view" id="vToday">
+  <header>
+    <div>
+      <p id="date"></p>
+      <h1><span id="streak"></span> <span id="streakWord"></span></h1>
+    </div>
+    <ul id="hud" aria-hidden="true"></ul>
+    <p id="nudge"></p>
+  </header>
+  <section class="win" id="rank" aria-label="Rank">
+    <div id="belt" aria-hidden="true"><i></i><div id="bar"></div></div>
+    <div class="line"><b id="beltName"></b><span id="beltNext"></span></div>
+    <div id="meter" aria-hidden="true"><i></i></div>
+  </section>
+  <section class="win" id="todayEv" aria-label="Dnes v kalendári" hidden>
+    <div class="head"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2.5V6M16 2.5V6"/></svg><h2>Dnes v kalendári</h2></div>
+    <div id="todayEvList"></div>
+  </section>
+  <section id="today" aria-label="Dnešné úlohy">
+    <div id="list"></div>
+    <button class="add" id="add"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M12 7v10M7 12h10"/></svg>Pridať úlohu</button>
+  </section>
+  </div>
+  <div class="view" id="vCal" hidden>
+  <section class="win" aria-label="Kalendár">
+    <div class="line" id="calHead"><h1 id="month"></h1><button id="now" class="text">Dnes</button>
+      <button class="nav" id="prev" aria-label="Predchádzajúci mesiac"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="nav" id="next" aria-label="Ďalší mesiac"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
+    <div id="cal"></div>
+    <div class="line" id="calFoot"><span><i></i>splnený deň</span><span id="best"></span></div>
+  </section>
+  <section class="win" aria-label="Vybraný deň">
+    <div class="head"><h2 id="selTitle"></h2><span id="selTasks"></span></div>
+    <div id="selList"></div>
+  </section>
+  <button class="add" id="addEv"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M12 7v10M7 12h10"/></svg>Pridať do kalendára</button>
+  </div>
+</main>
+<nav id="tabs">
+  <button id="tabToday"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>Úlohy</button>
+  <button id="tabCal"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2.5V6M16 2.5V6"/></svg>Kalendár</button>
+</nav>
+<div id="toast" role="status"></div>
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h2 id="dlgTitle" tabindex="-1"></h2>
+    <input id="name" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Napríklad vitamín D" aria-label="Názov úlohy">
+    <div id="parts" role="radiogroup" aria-label="Časť dňa"></div>
+    <div id="tools"><button type="button" id="up">Vyššie</button><button type="button" id="down">Nižšie</button><button type="button" id="del">Zmazať</button></div>
+    <div class="line"><button type="button" id="cancel" class="text">Zrušiť</button><button class="save">Uložiť</button></div>
+  </form>
+</dialog>
+<dialog id="evDlg">
+  <form method="dialog" id="evForm">
+    <h2 id="evTitle" tabindex="-1"></h2>
+    <input id="evName" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="Napríklad zubár" aria-label="Názov udalosti">
+    <div class="two"><label>Dátum<input type="date" id="evDate" required></label><label>Čas, nepovinný<input type="time" id="evTime"></label></div>
+    <button type="button" id="evDel">Zmazať</button>
+    <div class="line"><button type="button" id="evCancel" class="text">Zrušiť</button><button class="save">Uložiť</button></div>
+  </form>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
