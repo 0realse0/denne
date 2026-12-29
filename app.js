@@ -1,19 +1,23 @@
 import * as L from './logic.js';
+import * as G from './gym.js';
 const $ = id => document.getElementById(id);
 const KEY = 'denne.v1';
 const ICONS = [
   '<path d="M3 19h18M6 15a6 6 0 0 1 12 0M12 3v3M4.2 7.2l1.6 1.6M19.8 7.2l-1.6 1.6"/>',
   '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/>',
   '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>'];
+const MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
 const CLOSED = 'denne.zbalene';
 let closed = []; try { closed = JSON.parse(localStorage.getItem(CLOSED)) ?? []; } catch {}
 const COLORS = ['#f3efe4', '#2f62d9', '#7b3fb5', '#75452a', '#0a0c10'];
 
 function load() {
-  let raw = null;
-  try { raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); s.events ??= []; return s; } }
+  let raw = null, s = null;
+  try { raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); }
   catch { if (raw) localStorage.setItem(`${KEY}.poskodene`, raw); }
-  return L.freshState();
+  s ??= L.freshState();
+  s.events ??= []; s.gym ??= G.freshGym(); // staršie verzie appky to ešte nemali
+  return s;
 }
 let state = load(), today = L.dayKey(), editId = null, part = 0, toastTimer;
 let sel = today, month = [+today.slice(0, 4), +today.slice(5, 7) - 1], evId = null;
@@ -37,7 +41,7 @@ function rollover() {
   const now = L.dayKey();
   if (now === today) return false;
   if (sel === today) { sel = now; month = [+now.slice(0, 4), +now.slice(5, 7) - 1]; }
-  today = now; render(); return true;
+  today = now; render(); syncGym(); return true;
 }
 
 function change(fn) {
@@ -123,9 +127,90 @@ function openEvent(ev) {
   $('evDlg').showModal(); $(ev ? 'evTitle' : 'evName').focus();
 }
 function step(n) { const d = new Date(month[0], month[1] + n, 1, 12); month = [d.getFullYear(), d.getMonth()]; renderCal(); }
-function tab(cal) {
-  $('vCal').hidden = !cal; $('vToday').hidden = cal; scrollTo(0, 0);
-  $('tabCal').setAttribute('aria-current', cal); $('tabToday').setAttribute('aria-current', !cal);
+const TABS = { tabToday: 'vToday', tabGym: 'vGym', tabCal: 'vCal' };
+function tab(id) {
+  for (const [t, v] of Object.entries(TABS)) { $(v).hidden = t !== id; $(t).setAttribute('aria-current', t === id); }
+  if (id === 'tabGym') syncGym();
+  scrollTo(0, 0);
+}
+
+// --- Tréning ---
+let gymDate = null, gymDay = 0, gymEdit = 0, exId = null;
+// Rozbehnutý tréning ostáva pod svojím dňom aj po polnoci, najviac 3 hodiny od posledného zápisu.
+function syncGym() {
+  if (gymDate === today || (gymDate && Date.now() - gymEdit < 3 * 36e5)) return;
+  gymDate = today;
+  const log = state.gym.log[today];
+  const started = log ? state.gym.plan.findIndex(d => Object.keys(log).every(id => d.ex.some(x => x.id === id))) : -1;
+  gymDay = started >= 0 ? started : G.planFor(state.gym, today);
+  renderGym();
+}
+const setsOf = x => state.gym.log[gymDate]?.[x.id] ?? [];
+function gymCount() {
+  const ex = state.gym.plan[gymDay].ex;
+  const done = ex.reduce((n, x) => n + setsOf(x).filter(G.isSet).length, 0), all = ex.reduce((n, x) => n + Math.max(x.sets, setsOf(x).length), 0);
+  $('gymDone').textContent = `${done} z ${all} ${L.plural(all, 'série', 'sérií', 'sérií')}`;
+}
+function renderGym() {
+  const { plan } = state.gym, day = plan[gymDay];
+  $('gymDate').textContent = nice(gymDate, { weekday: 'long', day: 'numeric', month: 'long' });
+  $('days').replaceChildren(...plan.map((d, i) => {
+    const b = el('button', '', d.name); b.append(el('small', '', ['Po', 'Ut', 'St', 'Št', 'Pi', 'So', 'Ne'][d.wd - 1]));
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === gymDay);
+    b.onclick = () => { gymDay = i; renderGym(); }; return b;
+  }));
+  $('exList').replaceChildren(...day.ex.map(exercise));
+  gymCount();
+}
+function exercise(x) {
+  const w = el('div', 'win'), h = el('div', 'exHead'), t = el('div', 'exName');
+  t.append(el('h2', '', x.name), el('span', '', `${x.sets} × ${x.reps}`));
+  const m = el('button', 'more'); m.innerHTML = MORE; m.setAttribute('aria-label', `Upraviť a história: ${x.name}`); m.onclick = () => openEx(x);
+  h.append(t, m); w.append(h);
+  const last = G.history(state.gym, x.id, gymDate)[0]?.sets ?? [], date = gymDate;
+  for (let i = 0; i < Math.max(x.sets, setsOf(x).length); i++) {
+    const s = setsOf(x)[i], p = G.isSet(last[i]) ? last[i] : null, r = el('div', `set${G.isSet(s) ? ' on' : ''}`);
+    const field = (key, unit, label) => {
+      const l = el('label', 'num'), f = el('input');
+      f.inputMode = key === 'w' ? 'decimal' : 'numeric'; f.maxLength = 6; f.autocomplete = 'off';
+      f.value = s?.[key] == null ? '' : G.fmt(s[key]); f.placeholder = p?.[key] == null ? '' : G.fmt(p[key]);
+      f.setAttribute('aria-label', `${x.name}, ${i + 1}. séria, ${label}`);
+      f.onfocus = () => f.select();
+      f.oninput = () => write({ [key]: G.num(f.value, key === 'r') });
+      l.append(f, el('span', '', unit)); return [l, f];
+    };
+    const [wl, wf] = field('w', 'kg', 'váha v kilách'), [rl, rf] = field('r', 'op.', 'opakovania');
+    const write = patch => {
+      G.setSet(state.gym, date, x.id, i, patch); gymEdit = Date.now(); save();
+      r.classList.toggle('on', G.isSet(state.gym.log[date]?.[x.id]?.[i])); gymCount();
+    };
+    // Zapísané len opakovania: doplniť váhu z minula, ktorá je v políčku predvyplnená
+    rf.oninput = () => {
+      const patch = { r: G.num(rf.value, true) };
+      if (patch.r > 0 && !wf.value && p?.w != null) { wf.value = G.fmt(p.w); patch.w = p.w; }
+      write(patch);
+    };
+    r.append(el('b', '', i + 1), wl, rl);
+    if (p) {
+      const c = el('button', 'last', G.fmtSet(p)); c.setAttribute('aria-label', `Zapísať rovnako ako minule: ${G.fmtSet(p)}`);
+      c.onclick = () => { wf.value = p.w == null ? '' : G.fmt(p.w); rf.value = p.r; write({ w: p.w, r: p.r }); };
+      r.append(c);
+    } else r.append(el('span', 'last'));
+    w.append(r);
+  }
+  return w;
+}
+function openEx(x) {
+  exId = x?.id ?? null;
+  $('exTitle').textContent = x ? 'Upraviť cvik' : 'Nový cvik';
+  $('exName').value = x?.name ?? ''; $('exSets').value = x?.sets ?? 3; $('exReps').value = x?.reps ?? '8–12';
+  $('exDel').hidden = !x;
+  const hist = x ? G.history(state.gym, x.id).slice(0, 12) : [];
+  $('exHist').hidden = !hist.length;
+  $('exHist').replaceChildren(el('h3', '', 'História'), ...hist.map(e => {
+    const l = el('div'); l.append(el('b', '', nice(e.date, { day: 'numeric', month: 'numeric' })), el('span', '', e.sets.filter(G.isSet).map(G.fmtSet).join(', '))); return l;
+  }));
+  $('exDlg').showModal(); $(x ? 'exTitle' : 'exName').focus();
 }
 
 function row(t, on) {
@@ -134,7 +219,7 @@ function row(t, on) {
   if (n) { const c = el('span', 'chip', n); c.setAttribute('aria-label', `${n} ${L.plural(n, 'deň', 'dni', 'dní')} po sebe`); b.append(c); }
   b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', on);
   b.onclick = () => change(() => L.toggle(state, today, t.id));
-  const m = el('button', 'more'); m.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  const m = el('button', 'more'); m.innerHTML = MORE;
   m.setAttribute('aria-label', `Upraviť: ${t.name}`); m.onclick = () => openDialog(t);
   r.append(b, m); return r;
 }
@@ -190,8 +275,22 @@ $('form').onsubmit = e => {
   });
 };
 
-$('tabToday').onclick = () => tab(false);
-$('tabCal').onclick = () => tab(true);
+for (const t of Object.keys(TABS)) $(t).onclick = () => tab(t);
+$('addEx').onclick = () => openEx();
+$('exCancel').onclick = () => $('exDlg').close();
+$('exForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('exName').value.trim(), sets = Math.min(12, Math.max(1, G.num($('exSets').value, true) ?? 3)), reps = $('exReps').value.trim() || '8–12';
+  if (!name) return $('exName').focus();
+  const ex = state.gym.plan[gymDay].ex, x = ex.find(q => q.id === exId);
+  if (x) Object.assign(x, { name, sets, reps }); else ex.push({ id: newId(), name, sets, reps });
+  $('exDlg').close(); save(); renderGym();
+};
+$('exDel').onclick = () => {
+  const day = state.gym.plan[gymDay], at = day.ex.findIndex(q => q.id === exId), [x] = day.ex.splice(at, 1);
+  $('exDlg').close(); save(); renderGym();
+  toast('Cvik odstránený', 'Vrátiť', () => { day.ex.splice(at, 0, x); save(); renderGym(); });
+};
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('now').onclick = () => { sel = today; month = [+today.slice(0, 4), +today.slice(5, 7) - 1]; renderCal(); };
@@ -215,11 +314,20 @@ $('evDel').onclick = () => {
 };
 
 // Polnoc sa stráži aj keď appka ostane otvorená, aj keď sa vráti z pozadia.
-setInterval(rollover, 1000);
+setInterval(() => { rollover(); if (gymDate && gymDate !== today) syncGym(); }, 1000);
 for (const ev of ['visibilitychange', 'pageshow', 'focus']) addEventListener(ev, rollover);
 
 $('install').hidden = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || !/iPhone|iPad/.test(navigator.userAgent);
 navigator.storage?.persist?.().catch(() => {});
-navigator.serviceWorker?.register('sw.js').catch(() => {});
+// Nová verzia sa načíta sama, ale nie uprostred písania.
+if (navigator.serviceWorker) {
+  const had = !!navigator.serviceWorker.controller;
+  let fresh = false;
+  const reload = () => { if (fresh && !document.querySelector('dialog[open]') && document.activeElement?.tagName !== 'INPUT') { fresh = false; location.reload(); } };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { fresh = had; reload(); });
+  navigator.serviceWorker.register('sw.js').then(reg => addEventListener('visibilitychange', () => {
+    reload(); if (!document.hidden) reg.update().catch(() => {});
+  })).catch(() => {});
+}
 render();
-tab(false);
+tab('tabToday');

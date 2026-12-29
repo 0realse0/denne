@@ -80,13 +80,40 @@ h1{font-size:17px;font-weight:600;line-height:1.3}
 .event:active{background:#ffffff0a}
 .time{flex:none;min-width:58px;padding:5px 8px;border-radius:7px;background:var(--chip);color:#6fd0d2;font-size:14px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
 .empty{padding:0 16px 18px;color:var(--soft)}
+#gymTop{padding:0 4px}
+#gymDate{color:var(--soft);font-size:15px}
+#gymDone{font:800 34px/1.2 Figtree,system-ui,sans-serif;letter-spacing:-.02em;color:#fff;font-variant-numeric:tabular-nums}
+#days{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;background:var(--win);border:1px solid var(--line);border-radius:12px}
+#days button{min-height:52px;border-radius:8px;font-size:15px;font-weight:600;color:var(--soft);line-height:1.2}
+#days small{display:block;font-size:12px;font-weight:500}
+#days [aria-checked=true]{background:var(--on);color:#fff}
+#exList{display:grid;gap:14px}
+.exHead{display:flex;align-items:stretch}
+.exName{flex:1;min-width:0;padding:12px 0 12px 16px}
+.exName span{color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums}
+.set{display:grid;grid-template-columns:22px 88px 80px minmax(0,1fr);align-items:center;gap:8px;padding:6px 12px 6px 16px;transition:background .15s}
+.set>b{font-weight:600;color:var(--soft);font-size:15px}
+.set.on>b{color:#fff}
+.num{display:flex;align-items:center;height:44px;padding-right:9px;border-radius:8px;background:var(--chip);cursor:text}
+.num input{flex:1;min-width:0;width:0;height:44px;padding:0 6px 0 10px;border:0;background:none;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;outline:0}
+.num input::placeholder{color:#8a858d;font-weight:400}
+.num span{font-size:13px;color:var(--soft)}
+.num:focus-within{outline:2px solid #5fc4c6}
+.on .num{background:var(--on2)}
+.on .num span{color:#fff}
+.last{min-height:44px;text-align:right;font-size:14px;color:#6fd0d2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.on .last{color:#c4e4e5}
+#exHist{max-height:30vh;overflow:auto;font-size:15px}
+#exHist h3{font-size:14px;font-weight:600;color:var(--soft);margin-bottom:4px}
+#exHist div{display:flex;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+#exHist b{flex:none;min-width:58px;font-weight:600;color:#6fd0d2}
 #tabs{position:fixed;left:0;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom);background:var(--win);border-top:1px solid var(--line);display:flex;justify-content:center}
 #tabs button{flex:1;max-width:260px;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--soft);border-top:3px solid transparent}
 #tabs [aria-current=true]{color:#fff;border-top-color:var(--on2)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .two label{min-width:0;font-size:14px;color:var(--soft)}
 .two input{margin-top:6px;min-width:0;-webkit-appearance:none;appearance:none;display:block;line-height:50px;font-size:16px}
-#evDel{min-height:44px;border-radius:9px;background:var(--chip);font-size:15px}
+#evDel,#exDel{min-height:44px;border-radius:9px;background:var(--chip);font-size:15px}
 
 #toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 76px);max-width:488px;margin:auto;background:var(--chip);color:#fff;border:1px solid #3b373e;border-left:4px solid #4fb9bb;border-radius:10px;padding:4px 16px;min-height:52px;display:flex;align-items:center;justify-content:space-between;opacity:0;transform:translateY(12px);pointer-events:none;transition:.2s}
 #toast.show{opacity:1;transform:none;pointer-events:auto}
@@ -101,7 +128,7 @@ input{font:inherit;color:#fff;width:100%;height:52px;padding:0 14px;border-radiu
 #parts [aria-checked=true]{background:var(--on);color:#fff}
 #tools button{min-height:44px;border-radius:9px;background:var(--chip);font-size:15px}
 #tools button:disabled{opacity:.4}
-#del,#evDel{color:#ff7391}
+#del,#evDel,#exDel{color:#ff7391}
 .text{min-height:44px;padding:0 4px;color:var(--soft)}
 .save{min-height:48px;padding:0 26px;border-radius:9px;background:var(--on);color:#fff;font-weight:650}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

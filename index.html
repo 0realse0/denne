@@ -54,9 +54,16 @@
   </section>
   <button class="add" id="addEv"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M12 7v10M7 12h10"/></svg>Pridať do kalendára</button>
   </div>
+  <div class="view" id="vGym" hidden>
+    <div id="gymTop"><p id="gymDate"></p><h1 id="gymDone"></h1></div>
+    <div id="days" role="radiogroup" aria-label="Tréningový deň"></div>
+    <div id="exList"></div>
+    <button class="add" id="addEx"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M12 7v10M7 12h10"/></svg>Pridať cvik</button>
+  </div>
 </main>
 <nav id="tabs">
   <button id="tabToday"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>Úlohy</button>
+  <button id="tabGym"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12M17 6v12M3.5 9v6M20.5 9v6M7 12h10"/></svg>Tréning</button>
   <button id="tabCal"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2.5V6M16 2.5V6"/></svg>Kalendár</button>
 </nav>
 <div id="toast" role="status"></div>
@@ -76,6 +83,16 @@
     <div class="two"><label>Dátum<input type="date" id="evDate" required></label><label>Čas, nepovinný<input type="time" id="evTime"></label></div>
     <button type="button" id="evDel">Zmazať</button>
     <div class="line"><button type="button" id="evCancel" class="text">Zrušiť</button><button class="save">Uložiť</button></div>
+  </form>
+</dialog>
+<dialog id="exDlg">
+  <form method="dialog" id="exForm">
+    <h2 id="exTitle" tabindex="-1"></h2>
+    <input id="exName" maxlength="60" autocomplete="off" placeholder="Názov cviku" aria-label="Názov cviku">
+    <div class="two"><label>Série<input id="exSets" inputmode="numeric" maxlength="2"></label><label>Opakovania<input id="exReps" maxlength="12" autocomplete="off" placeholder="8–12"></label></div>
+    <div id="exHist"></div>
+    <button type="button" id="exDel">Odstrániť z tohto dňa</button>
+    <div class="line"><button type="button" id="exCancel" class="text">Zrušiť</button><button class="save">Uložiť</button></div>
   </form>
 </dialog>
 <script type="module" src="app.js"></script>
