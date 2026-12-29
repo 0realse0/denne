@@ -76,3 +76,19 @@ export function monthGrid(y, m) {
   const lead = (new Date(y, m, 1, 12).getDay() + 6) % 7, days = new Date(y, m + 1, 0, 12).getDate();
   return Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, i) => dayKey(new Date(y, m, 1 - lead + i, 12)));
 }
+
+// Prečíta zálohu. Vráti stav, alebo null, ak súbor nie je platná záloha.
+export function readBackup(text) {
+  const str = x => typeof x === 'string', obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const day = k => /^\d{4}-\d{2}-\d{2}$/.test(k), val = x => x === null || (Number.isFinite(x) && x >= 0);
+  try {
+    const s = JSON.parse(text);
+    const ok = s.v === 1
+      && s.tasks.every(t => str(t.id) && str(t.name) && [0, 1, 2].includes(t.part))
+      && obj(s.log) && Object.entries(s.log).every(([k, e]) => day(k) && Array.isArray(e.done) && Number.isFinite(e.total))
+      && s.events.every(e => str(e.id) && str(e.name) && day(e.date) && str(e.time))
+      && s.gym.plan.length > 0 && s.gym.plan.every(d => str(d.name) && d.wd >= 1 && d.wd <= 7 && d.ex.every(x => str(x.id) && str(x.name) && x.sets >= 1 && x.sets <= 12 && str(x.reps)))
+      && obj(s.gym.log) && Object.entries(s.gym.log).every(([k, d]) => day(k) && Object.values(d).every(a => a.every(q => val(q.w) && val(q.r))));
+    return ok ? s : null;
+  } catch { return null; }
+}

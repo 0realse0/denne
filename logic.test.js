@@ -50,3 +50,10 @@ test('kalendár: mesiace a poradie udalostí', () => {
   s.events.push({ id: 'a', date: g[0], time: '18:00', name: 'A' }, { id: 'b', date: g[0], time: '', name: 'B' }, { id: 'c', date: g[0], time: '08:30', name: 'C' }, { id: 'd', date: g[1], time: '', name: 'D' });
   assert.deepEqual(L.eventsOn(s, g[0]).map(e => e.id), ['b', 'c', 'a']);
 });
+test('záloha: tam a späť, zlé súbory odmietne', async () => {
+  const { freshGym } = await import('./gym.js');
+  const s = { ...L.freshState(), gym: freshGym() };
+  L.toggle(s, '2026-12-28', 's0'); s.events.push({ id: 'e', date: '2026-12-30', time: '', name: 'X' }); s.gym.log['2026-12-28'] = { rdl: [{ w: 80, r: 8 }, { w: null, r: null }] };
+  assert.deepEqual(L.readBackup(JSON.stringify(s)), s);
+  for (const bad of ['', 'x', 'null', '[]', '{}', '{"v":1}', JSON.stringify({ ...s, tasks: [{}] }), JSON.stringify({ ...s, gym: { plan: [], log: {} } })]) assert.equal(L.readBackup(bad), null);
+});

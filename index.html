@@ -39,6 +39,12 @@
     <div id="list"></div>
     <button class="add" id="add"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M12 7v10M7 12h10"/></svg>Pridať úlohu</button>
   </section>
+  <section class="win" id="backup" aria-label="Záloha">
+    <h2>Záloha</h2>
+    <p>Údaje sú len v tomto telefóne. Ulož si ich občas do Súborov.</p>
+    <div class="two"><button id="bkSave">Uložiť zálohu</button><button id="bkLoad">Obnoviť</button></div>
+    <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
+  </section>
   </div>
   <div class="view" id="vCal" hidden>
   <section class="win" aria-label="Kalendár">
@@ -85,12 +91,22 @@
     <div class="line"><button type="button" id="evCancel" class="text">Zrušiť</button><button class="save">Uložiť</button></div>
   </form>
 </dialog>
+<dialog id="viewDlg">
+  <div id="view">
+    <h2 id="viewTitle" tabindex="-1"></h2>
+    <div id="metrics" role="radiogroup" aria-label="Čo ukázať v grafe"></div>
+    <div id="stat"><p id="statDate"></p><p id="statValue"></p><p id="statDiff"></p></div>
+    <div id="chart"></div>
+    <p id="viewNote"></p>
+    <div id="exHist"></div>
+    <div class="line"><button id="viewEdit" class="text">Upraviť cvik</button><button id="viewClose" class="save">Zavrieť</button></div>
+  </div>
+</dialog>
 <dialog id="exDlg">
   <form method="dialog" id="exForm">
     <h2 id="exTitle" tabindex="-1"></h2>
     <input id="exName" maxlength="60" autocomplete="off" placeholder="Názov cviku" aria-label="Názov cviku">
     <div class="two"><label>Série<input id="exSets" inputmode="numeric" maxlength="2"></label><label>Opakovania<input id="exReps" maxlength="12" autocomplete="off" placeholder="8–12"></label></div>
-    <div id="exHist"></div>
     <button type="button" id="exDel">Odstrániť z tohto dňa</button>
     <div class="line"><button type="button" id="exCancel" class="text">Zrušiť</button><button class="save">Uložiť</button></div>
   </form>

@@ -7,6 +7,7 @@ const ICONS = [
   '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/>',
   '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>'];
 const MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+const GRAPH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>';
 const CLOSED = 'denne.zbalene';
 let closed = []; try { closed = JSON.parse(localStorage.getItem(CLOSED)) ?? []; } catch {}
 const COLORS = ['#f3efe4', '#2f62d9', '#7b3fb5', '#75452a', '#0a0c10'];
@@ -16,9 +17,10 @@ function load() {
   try { raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); }
   catch { if (raw) localStorage.setItem(`${KEY}.poskodene`, raw); }
   s ??= L.freshState();
-  s.events ??= []; s.gym ??= G.freshGym(); // staršie verzie appky to ešte nemali
-  return s;
+  return upgrade(s);
 }
+// Staršie verzie appky ešte nemali kalendár ani tréning
+function upgrade(s) { s.events ??= []; s.gym ??= G.freshGym(); return s; }
 let state = load(), today = L.dayKey(), editId = null, part = 0, toastTimer;
 let sel = today, month = [+today.slice(0, 4), +today.slice(5, 7) - 1], evId = null;
 
@@ -163,9 +165,10 @@ function renderGym() {
   gymCount();
 }
 function exercise(x) {
-  const w = el('div', 'win'), h = el('div', 'exHead'), t = el('div', 'exName');
-  t.append(el('h2', '', x.name), el('span', '', `${x.sets} × ${x.reps}`));
-  const m = el('button', 'more'); m.innerHTML = MORE; m.setAttribute('aria-label', `Upraviť a história: ${x.name}`); m.onclick = () => openEx(x);
+  const w = el('div', 'win'), h = el('div', 'exHead'), t = el('button', 'exName');
+  t.append(el('h2', '', x.name), el('span', '', `${x.sets} × ${x.reps}`)); t.insertAdjacentHTML('beforeend', GRAPH);
+  t.setAttribute('aria-label', `Vývoj cviku ${x.name}`); t.onclick = () => openView(x);
+  const m = el('button', 'more'); m.innerHTML = MORE; m.setAttribute('aria-label', `Upraviť: ${x.name}`); m.onclick = () => openEx(x);
   h.append(t, m); w.append(h);
   const last = G.history(state.gym, x.id, gymDate)[0]?.sets ?? [], date = gymDate;
   for (let i = 0; i < Math.max(x.sets, setsOf(x).length); i++) {
@@ -200,16 +203,64 @@ function exercise(x) {
   }
   return w;
 }
+const shortDay = k => new Date(`${k}T12:00`).toLocaleDateString('sk-SK', { day: 'numeric', month: 'numeric', ...(k.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }) });
+let view = null; // { x, metric, sel }
+function openView(x) {
+  view = { x, metric: G.metricsFor(state.gym, x.id)[0], sel: null };
+  $('viewTitle').textContent = x.name;
+  const hist = G.history(state.gym, x.id);
+  $('exHist').hidden = !hist.length;
+  $('exHist').replaceChildren(...hist.slice(0, 30).map(e => {
+    const l = el('div'); l.append(el('b', '', shortDay(e.date)), el('span', '', e.sets.filter(G.isSet).map(G.fmtSet).join(', '))); return l;
+  }));
+  $('viewDlg').showModal(); $('viewTitle').focus(); drawView(); $('view').scrollTop = 0;
+}
+function drawView() {
+  const { x, metric } = view, M = G.METRICS[metric], pts = G.series(state.gym, x.id, metric).slice(-30), ms = G.metricsFor(state.gym, x.id);
+  $('metrics').hidden = ms.length < 2;
+  $('metrics').replaceChildren(...ms.map(m => {
+    const b = el('button', '', G.METRICS[m].name); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', m === metric);
+    b.onclick = () => { view.metric = m; view.sel = null; drawView(); }; return b;
+  }));
+  $('stat').hidden = !pts.length; $('chart').hidden = pts.length < 2;
+  $('viewNote').textContent = !pts.length ? 'Zatiaľ tu nič nie je. Zapíš prvú sériu.' : pts.length < 2 ? 'Graf sa ukáže po druhom tréningu tohto cviku.' : M.note;
+  if (!pts.length) return;
+  const sel = view.sel ?? pts.length - 1, p = pts[sel], prev = pts[sel - 1];
+  const diff = (a, b) => { const d = Math.round((a - b) * 10) / 10; return { d, abs: `${G.fmt(Math.abs(d))} ${M.unit}`, t: `${d > 0 ? '+' : '−'}${G.fmt(Math.abs(d))} ${M.unit}` }; };
+  $('statDate').textContent = p.date === today ? 'Dnes' : shortDay(p.date);
+  $('statValue').textContent = `${G.fmt(p.v)} ${M.unit}`;
+  const parts = [];
+  if (prev) { const q = diff(p.v, prev.v); parts.push(q.d > 0 ? `▲ Hore o ${q.abs}` : q.d < 0 ? `▼ Dole o ${q.abs}` : 'Rovnako ako predtým'); $('statDiff').className = q.d > 0 ? 'up' : q.d < 0 ? 'down' : ''; }
+  else $('statDiff').className = '';
+  if (sel > 1) { const q = diff(p.v, pts[0].v); parts.push(`od ${shortDay(pts[0].date)} ${q.d ? q.t : 'bez zmeny'}`); }
+  $('statDiff').textContent = parts.join(', ');
+  if (pts.length > 1) chart(pts, sel);
+}
+function chart(pts, sel) {
+  const W = $('chart').clientWidth, H = 180, T = 12, B = 26, tk = G.ticks(Math.min(...pts.map(p => p.v)), Math.max(...pts.map(p => p.v)));
+  const lab = tk.map(G.fmt), Lft = 12 + Math.max(...lab.map(t => t.length)) * 8, R = 10;
+  const day = k => Date.parse(`${k}T12:00Z`), t0 = day(pts[0].date), t1 = day(pts.at(-1).date), lo = tk[0], hi = tk.at(-1);
+  const X = p => Lft + 6 + (day(p.date) - t0) / (t1 - t0) * (W - Lft - R - 6), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const s = pts[sel], line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p).toFixed(1)} ${Y(p.v).toFixed(1)}`).join('');
+  $('chart').innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">
+    ${tk.map((t, i) => `<line class="grid" x1="${Lft}" x2="${W}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${Lft - 8}" y="${Y(t) + 4}" text-anchor="end">${lab[i]}</text>`).join('')}
+    <text x="${Lft}" y="${H - 5}">${shortDay(pts[0].date)}</text><text x="${W}" y="${H - 5}" text-anchor="end">${shortDay(pts.at(-1).date)}</text>
+    <line class="cross" x1="${X(s)}" x2="${X(s)}" y1="${T}" y2="${H - B}"/><path class="trend" d="${line}"/>
+    ${pts.map((p, i) => (i === sel || pts.length <= 15 ? `<circle class="${i === sel ? 'sel' : ''}" cx="${X(p)}" cy="${Y(p.v)}" r="${i === sel ? 7 : 4}"/>` : '')).join('')}</svg>`;
+  $('chart').firstChild.setAttribute('aria-label', `Graf: ${pts.map(p => `${shortDay(p.date)} ${G.fmt(p.v)}`).join(', ')}`);
+  $('chart').onpointerdown = $('chart').onpointermove = e => {
+    if (e.type === 'pointermove' && !e.buttons) return;
+    const x = e.clientX - $('chart').getBoundingClientRect().left;
+    const i = pts.reduce((b, p, j) => (Math.abs(X(p) - x) < Math.abs(X(pts[b]) - x) ? j : b), 0);
+    if (i !== (view.sel ?? pts.length - 1)) { view.sel = i; drawView(); }
+  };
+}
+
 function openEx(x) {
   exId = x?.id ?? null;
   $('exTitle').textContent = x ? 'Upraviť cvik' : 'Nový cvik';
   $('exName').value = x?.name ?? ''; $('exSets').value = x?.sets ?? 3; $('exReps').value = x?.reps ?? '8–12';
   $('exDel').hidden = !x;
-  const hist = x ? G.history(state.gym, x.id).slice(0, 12) : [];
-  $('exHist').hidden = !hist.length;
-  $('exHist').replaceChildren(el('h3', '', 'História'), ...hist.map(e => {
-    const l = el('div'); l.append(el('b', '', nice(e.date, { day: 'numeric', month: 'numeric' })), el('span', '', e.sets.filter(G.isSet).map(G.fmtSet).join(', '))); return l;
-  }));
   $('exDlg').showModal(); $(x ? 'exTitle' : 'exName').focus();
 }
 
@@ -276,6 +327,8 @@ $('form').onsubmit = e => {
 };
 
 for (const t of Object.keys(TABS)) $(t).onclick = () => tab(t);
+$('viewClose').onclick = () => $('viewDlg').close();
+$('viewEdit').onclick = () => { $('viewDlg').close(); openEx(view.x); };
 $('addEx').onclick = () => openEx();
 $('exCancel').onclick = () => $('exDlg').close();
 $('exForm').onsubmit = e => {
@@ -311,6 +364,27 @@ $('evDel').onclick = () => {
   $('evDlg').close(); if (!ev) return;
   state.events = state.events.filter(x => x !== ev); save(); render();
   toast('Udalosť zmazaná', 'Vrátiť', () => { state.events.push(ev); save(); render(); });
+};
+
+// Záloha do súboru a späť
+$('bkSave').onclick = async () => {
+  const file = new File([JSON.stringify(state)], `denne-zaloha-${today}.json`, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = el('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$('bkLoad').onclick = () => $('bkFile').click();
+$('bkFile').onchange = async () => {
+  const f = $('bkFile').files[0]; if (!f) return;
+  const text = await f.text(); $('bkFile').value = '';
+  const next = L.readBackup(text);
+  if (!next) return toast('Toto nie je záloha z appky Denne');
+  if (!confirm('Obnoviť zálohu? Nahradí všetko, čo máš teraz v appke.')) return;
+  const old = state;
+  const use = s => { state = s; gymDate = null; save(); render(); syncGym(); };
+  use(next); toast('Záloha obnovená', 'Vrátiť', () => use(old));
 };
 
 // Polnoc sa stráži aj keď appka ostane otvorená, aj keď sa vráti z pozadia.

@@ -1,5 +1,5 @@
 // Appka funguje offline. Pri každej zmene súborov zvýšiť číslo verzie.
-const CACHE = 'denne-3';
+const CACHE = 'denne-4';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'logic.js', 'gym.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'Figtree-ExtraBold.ttf'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

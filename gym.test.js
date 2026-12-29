@@ -21,3 +21,12 @@ test('zápis, mazanie a minulý tréning', () => {
   assert.equal(G.history(g, 'rdl', '2026-12-28').length, 0);
   G.setSet(g, '2026-12-28', 'rdl', 1, { w: null, r: null }); assert.deepEqual(g.log, {});
 });
+test('graf: najlepšia séria, sila a os', () => {
+  const g = G.freshGym();
+  g.log = { '2026-12-22': { rdl: [{ w: 80, r: 10 }, { w: 90, r: 5 }], brucho: [{ w: null, r: 12 }] }, '2026-12-15': { rdl: [{ w: 80, r: 9 }] }, '2026-12-29': { rdl: [{ w: 100, r: null }] } };
+  assert.deepEqual(G.series(g, 'rdl', 'vaha'), [{ date: '2026-12-15', v: 80 }, { date: '2026-12-22', v: 90 }]);
+  assert.deepEqual(G.series(g, 'rdl', 'sila').map(p => p.v), [104, 106.7]);
+  assert.deepEqual(G.metricsFor(g, 'rdl'), ['sila', 'vaha']); assert.deepEqual(G.metricsFor(g, 'brucho'), ['op']);
+  assert.equal(G.METRICS.sila.of({ w: 100, r: 1 }), 100);
+  for (const [a, b] of [[80, 80], [80, 82.5], [0, 3], [104, 106.7], [20, 300], [12, 15]]) { const t = G.ticks(a, b); assert.ok(t[0] <= a && t.at(-1) >= b && t.length <= 5, `${a} ${b} ${t}`); }
+});

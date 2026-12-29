@@ -49,3 +49,26 @@ export const history = (gym, id, before = '9999') => Object.keys(gym.log)
   .map(k => ({ date: k, sets: gym.log[k][id] }));
 export const fmt = n => String(n).replace('.', ',');
 export const fmtSet = s => (s.w == null ? `${s.r}×` : `${fmt(s.w)} kg × ${s.r}`);
+
+// --- Vývoj cviku ---
+// Sila = odhad maxima na 1 opakovanie (Epley), spája váhu aj opakovania.
+const strength = s => (s.r === 1 ? s.w : s.w * (1 + s.r / 30));
+export const METRICS = {
+  sila: { name: 'Sila', unit: 'kg', of: s => (s.w > 0 ? Math.round(strength(s) * 10) / 10 : null), note: 'Sila spája váhu aj opakovania: odhad, koľko by si dal na jedno opakovanie.' },
+  vaha: { name: 'Váha', unit: 'kg', of: s => (s.w > 0 ? s.w : null), note: 'Najťažšia séria z každého tréningu.' },
+  op: { name: 'Opakovania', unit: 'op.', of: s => s.r, note: 'Najviac opakovaní v jednej sérii z každého tréningu.' },
+};
+// Najlepšia séria z každého tréningu, od najstaršieho.
+export function series(gym, id, metric) {
+  return history(gym, id).reverse().flatMap(h => {
+    const v = h.sets.filter(isSet).map(METRICS[metric].of).filter(x => x != null);
+    return v.length ? [{ date: h.date, v: Math.max(...v) }] : [];
+  });
+}
+export const metricsFor = (gym, id) => (series(gym, id, 'vaha').length ? ['sila', 'vaha'] : ['op']);
+// Okrúhle hodnoty osi, ktoré pokryjú rozsah dát
+export function ticks(lo, hi) {
+  if (hi - lo < 2) { lo -= 1; hi += 1; }
+  const step = [1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 500].find(s => (hi - lo) / s <= 3) ?? 1000, out = [];
+  for (let t = Math.max(0, Math.floor(lo / step) * step); ; t += step) { out.push(t); if (t >= hi) return out; }
+}
